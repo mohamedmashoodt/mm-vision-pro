@@ -59,7 +59,7 @@ python -m http.server 8000
 
 * **Frontend:** Vanilla HTML5, CSS3, ES6+ JavaScript (zero build step, zero runtime dependencies)
 * **APIs:**
-  * **Gemini Interactions API:** `POST https://generativelanguage.googleapis.com/v1beta/interactions` (`stream: true`, `store: false`, defaults to `gemini-4-hydrogen`, supports `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-4-neon`, `gemini-4-carbon`, and live `/models` sync)
+  * **Gemini Interactions API:** `POST https://generativelanguage.googleapis.com/v1beta/interactions` (`stream: true`, `store: false`, defaults to `gemini-3.8-flash` with automatic `503`/`429` retry and fallback across `gemini-3.5-flash-lite` and `gemini-4-hydrogen`, plus live `/models` sync)
   * **Groq Chat Completions (Optional):** `POST https://api.groq.com/openai/v1/chat/completions` (`stream: true`, defaults to `llama-3.3-70b-versatile` / `llama-3.1-8b-instant`, with live `/models` sync)
 * **Storage:** Browser `localStorage` or session-only `sessionStorage`
 * **PWA & CI:** `manifest.json`, `sw.js`, PNG icons under `icons/`, and GitHub Actions CI in `.github/workflows/ci.yml`

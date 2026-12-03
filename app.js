@@ -13,10 +13,11 @@
   const MAX_IMAGE_DIM = 1600;
   const MAX_VIDEO_DIM = 1280;
   const MAX_HISTORY_ITEMS = 5;
+  const MAX_CONCURRENT_GENERATIONS = 3;
 
   const DEFAULT_GEMINI_MODELS = [
-    { id: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen (Recommended)' },
-    { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash (Fast Multimodal)' },
+    { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash (Recommended — Fast & Reliable)' },
+    { id: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen (Frontier Fast)' },
     { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite (Fastest / Low Cost)' },
     { id: 'gemini-4-neon', label: 'gemini-4-neon (Deep Reasoning)' },
     { id: 'gemini-4-carbon', label: 'gemini-4-carbon (Flagship)' }
@@ -26,6 +27,9 @@
     { id: 'llama-3.3-70b-versatile', label: 'llama-3.3-70b-versatile (Recommended)' },
     { id: 'llama-3.1-8b-instant', label: 'llama-3.1-8b-instant (Ultra Fast)' }
   ];
+
+  const GEMINI_FALLBACK_ORDER = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
+  const GROQ_FALLBACK_ORDER = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
 
   const FORMAT_CONFIG = {
     instagram: { label: 'Instagram', checkboxId: 'genInstagram', filename: 'instagram-caption.txt', maxChars: 2200 },
@@ -186,7 +190,7 @@
       'contextInput', 'audienceInput', 'toneSelect', 'languageSelect',
       'providerMode', 'geminiKey', 'toggleGeminiKey', 'geminiModel', 'geminiCustomModel',
       'syncGeminiModelsBtn', 'groqConfigGroup', 'groqKey', 'toggleGroqKey',
-      'groqModel', 'groqCustomModel', 'syncGroqModelsBtn', 'sessionOnlyKeys',
+      'groqModel', 'groqCustomModel', 'syncGroqModelsBtn', 'autoFallbackModel', 'sessionOnlyKeys',
       'saveKeysBtn', 'testKeysBtn', 'clearKeysBtn', 'keyStatus',
       'selectAllFormatsBtn', 'selectSocialFormatsBtn',
       'genInstagram', 'genBlog', 'genYoutube', 'genEmail',
@@ -332,6 +336,7 @@
     if (prefs.language) els.languageSelect.value = prefs.language;
     if (prefs.geminiModel) setModelSelection(els.geminiModel, els.geminiCustomModel, prefs.geminiModel);
     if (prefs.groqModel) setModelSelection(els.groqModel, els.groqCustomModel, prefs.groqModel);
+    if (typeof prefs.autoFallback === 'boolean') els.autoFallbackModel.checked = prefs.autoFallback;
     updateProviderUI();
 
     const sessionKeys = safeParseJson(sessionStorage.getItem(STORAGE_KEYS_KEY), null);
@@ -357,6 +362,7 @@
       providerMode: els.providerMode.value,
       geminiModel: getSelectedModel(els.geminiModel, els.geminiCustomModel),
       groqModel: getSelectedModel(els.groqModel, els.groqCustomModel),
+      autoFallback: Boolean(els.autoFallbackModel.checked),
       tone: els.toneSelect.value,
       language: els.languageSelect.value
     };
@@ -834,7 +840,94 @@
     } catch {
       // Use HTTP status fallback
     }
-    return new Error(`${providerName} error (${response.status}): ${detail}`);
+    const err = new Error(`${providerName} error (${response.status}): ${detail}`);
+    err.status = response.status;
+    const retryAfter = Number(response.headers?.get?.('retry-after'));
+    if (Number.isFinite(retryAfter) && retryAfter > 0) {
+      err.retryAfterMs = Math.min(4000, retryAfter * 1000);
+    }
+    return err;
+  }
+
+  function isTransientApiError(err) {
+    const status = err?.status;
+    return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+  }
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async function executeWithRetryAndFallback({ primaryModel, fallbackOrder, enableFallback, runAttempt, onStatus }) {
+    const candidates = [primaryModel];
+    if (enableFallback) {
+      fallbackOrder.forEach((m) => {
+        if (m && m !== primaryModel) candidates.push(m);
+      });
+    }
+
+    let lastError = null;
+    for (let idx = 0; idx < candidates.length; idx += 1) {
+      const model = candidates[idx];
+      const maxAttempts = idx === 0 ? 2 : 1;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          const text = await runAttempt(model);
+          return { text, usedModel: model };
+        } catch (err) {
+          lastError = err;
+          const transient = isTransientApiError(err);
+          const allowFallback = enableFallback && (transient || err?.status === 404);
+
+          if (!transient && !allowFallback) {
+            throw err;
+          }
+
+          if (transient && attempt < maxAttempts) {
+            const delayMs = err.retryAfterMs || (900 + Math.floor(Math.random() * 400));
+            if (onStatus) {
+              onStatus(`${model} busy (${err.status}) — retrying shortly...`);
+            }
+            await sleep(delayMs);
+            continue;
+          }
+
+          if (allowFallback && idx + 1 < candidates.length) {
+            const nextModel = candidates[idx + 1];
+            if (onStatus) {
+              onStatus(`${model} unavailable (${err.status}) — falling back to ${nextModel}...`);
+            }
+            break;
+          }
+
+          throw err;
+        }
+      }
+    }
+
+    throw lastError || new Error('API request failed.');
+  }
+
+  async function runWithConcurrency(items, limit, worker) {
+    const results = new Array(items.length);
+    let cursor = 0;
+
+    async function next() {
+      while (cursor < items.length) {
+        const current = cursor;
+        cursor += 1;
+        try {
+          results[current] = { status: 'fulfilled', value: await worker(items[current], current) };
+        } catch (reason) {
+          results[current] = { status: 'rejected', reason };
+        }
+      }
+    }
+
+    const workers = Array.from({ length: Math.min(limit, items.length) }, () => next());
+    await Promise.all(workers);
+    return results;
   }
 
   function extractGeminiText(data) {
@@ -1282,19 +1375,29 @@ Create a conversion-focused e-commerce product listing:
       return null;
     }
 
-    return { geminiKey, groqKey, providerMode, geminiModel, groqModel, checked };
+    return {
+      geminiKey,
+      groqKey,
+      providerMode,
+      geminiModel,
+      groqModel,
+      autoFallback: Boolean(els.autoFallbackModel.checked),
+      checked
+    };
   }
 
-  async function generateTextWithActiveProvider(config, promptText, onStreamUpdate) {
-    if (config.providerMode === 'gemini_groq') {
-      return callGroqChat(config.groqKey, config.groqModel, promptText, onStreamUpdate);
-    }
-    return callGeminiInteraction(
-      config.geminiKey,
-      config.geminiModel,
-      [{ type: 'text', text: promptText }],
-      onStreamUpdate
-    );
+  async function generateTextWithActiveProvider(config, promptText, onStreamUpdate, onStatus) {
+    const isGroq = config.providerMode === 'gemini_groq';
+    return executeWithRetryAndFallback({
+      primaryModel: isGroq ? config.groqModel : config.geminiModel,
+      fallbackOrder: isGroq ? GROQ_FALLBACK_ORDER : GEMINI_FALLBACK_ORDER,
+      enableFallback: config.autoFallback,
+      onStatus,
+      runAttempt: (model) =>
+        isGroq
+          ? callGroqChat(config.groqKey, model, promptText, onStreamUpdate)
+          : callGeminiInteraction(config.geminiKey, model, [{ type: 'text', text: promptText }], onStreamUpdate)
+    });
   }
 
   async function runFormatGeneration(config, analysisText) {
@@ -1305,34 +1408,50 @@ Create a conversion-focused e-commerce product listing:
     switchTab(selectedFormats[0]);
 
     selectedFormats.forEach((fmt) => {
-      els[`${fmt}Output`].value = 'Streaming...';
+      els[`${fmt}Output`].value = 'Queued...';
       updateCharCount(fmt);
     });
+
+    let activeModelLabel = config.providerMode === 'gemini_groq' ? config.groqModel : config.geminiModel;
+    const usedModels = new Set();
 
     setBanner(
       els.generationProgress,
       'info',
-      `Streaming ${selectedFormats.length} format(s) in parallel via ${config.providerMode === 'gemini_groq' ? config.groqModel : config.geminiModel}...`,
+      `Streaming ${selectedFormats.length} format(s) (up to ${MAX_CONCURRENT_GENERATIONS} at a time) via ${activeModelLabel}...`,
       true
     );
 
-    const results = await Promise.allSettled(
-      selectedFormats.map(async (fmt) => {
-        const text = await generateTextWithActiveProvider(config, prompts[fmt], (partial) => {
+    const results = await runWithConcurrency(selectedFormats, MAX_CONCURRENT_GENERATIONS, async (fmt) => {
+      els[`${fmt}Output`].value = 'Streaming...';
+      const { text, usedModel } = await generateTextWithActiveProvider(
+        config,
+        prompts[fmt],
+        (partial) => {
           appState.outputs[fmt] = partial;
           els[`${fmt}Output`].value = partial;
           updateCharCount(fmt);
-        });
-
-        appState.outputs[fmt] = text;
-        els[`${fmt}Output`].value = text;
-        updateCharCount(fmt);
-        if (fmt === 'blog' && appState.blogPreviewOpen) {
-          renderSafeMarkdown(els.blogPreview, text);
+        },
+        (statusMsg) => {
+          setBanner(els.generationProgress, 'info', `${FORMAT_CONFIG[fmt].label}: ${statusMsg}`, true);
         }
-        return fmt;
-      })
-    );
+      );
+
+      usedModels.add(usedModel);
+      if (config.providerMode !== 'gemini_groq' && usedModel !== config.geminiModel) {
+        config.geminiModel = usedModel;
+      } else if (config.providerMode === 'gemini_groq' && usedModel !== config.groqModel) {
+        config.groqModel = usedModel;
+      }
+
+      appState.outputs[fmt] = text;
+      els[`${fmt}Output`].value = text;
+      updateCharCount(fmt);
+      if (fmt === 'blog' && appState.blogPreviewOpen) {
+        renderSafeMarkdown(els.blogPreview, text);
+      }
+      return fmt;
+    });
 
     let failed = 0;
     results.forEach((res, idx) => {
@@ -1346,14 +1465,15 @@ Create a conversion-focused e-commerce product listing:
       }
     });
 
+    const modelSummary = usedModels.size > 0 ? ` using ${Array.from(usedModels).join(', ')}` : '';
     if (failed === 0) {
-      setBanner(els.generationProgress, 'success', `Generated ${selectedFormats.length} format(s) successfully.`);
+      setBanner(els.generationProgress, 'success', `Generated ${selectedFormats.length} format(s) successfully${modelSummary}.`);
       saveToHistory(analysisText);
     } else if (failed < selectedFormats.length) {
-      setBanner(els.generationProgress, 'info', `${selectedFormats.length - failed} succeeded, ${failed} failed. Check the failing tab for details.`);
+      setBanner(els.generationProgress, 'info', `${selectedFormats.length - failed} succeeded${modelSummary}, ${failed} failed. Check the failing tab for details.`);
       saveToHistory(analysisText);
     } else {
-      setBanner(els.generationProgress, 'error', 'All format generations failed. Check your API key, model ID, or network.');
+      setBanner(els.generationProgress, 'error', 'All format generations failed. Try selecting another model or check your API key/network.');
     }
   }
 
@@ -1366,9 +1486,10 @@ Create a conversion-focused e-commerce product listing:
     savePreferences();
     setProcessingLock(true);
 
+    const requestedModel = config.geminiModel;
     els.analysisSection.classList.remove('hidden');
     els.analysisBox.value = '';
-    setBanner(els.analysisStatus, 'info', `Analyzing ${appState.media.length} visual item(s) with ${config.geminiModel}...`, true);
+    setBanner(els.analysisStatus, 'info', `Analyzing ${appState.media.length} visual item(s) with ${requestedModel}...`, true);
     setBanner(els.generationProgress, 'info', 'Step 1/2: Streaming visual analysis...', true);
 
     try {
@@ -1381,11 +1502,31 @@ Create a conversion-focused e-commerce product listing:
         }))
       ];
 
-      const analysis = await callGeminiInteraction(config.geminiKey, config.geminiModel, inputItems, (partial) => {
-        els.analysisBox.value = partial;
+      const { text: analysis, usedModel } = await executeWithRetryAndFallback({
+        primaryModel: requestedModel,
+        fallbackOrder: GEMINI_FALLBACK_ORDER,
+        enableFallback: config.autoFallback,
+        onStatus: (statusMsg) => {
+          setBanner(els.analysisStatus, 'info', statusMsg, true);
+          setBanner(els.generationProgress, 'info', `Step 1/2: ${statusMsg}`, true);
+        },
+        runAttempt: (model) =>
+          callGeminiInteraction(config.geminiKey, model, inputItems, (partial) => {
+            els.analysisBox.value = partial;
+          })
       });
+
       els.analysisBox.value = analysis;
-      setBanner(els.analysisStatus, 'success', 'Visual analysis complete (you can edit it below and regenerate).');
+      if (usedModel !== requestedModel) {
+        config.geminiModel = usedModel;
+        setBanner(
+          els.analysisStatus,
+          'success',
+          `Visual analysis complete using fallback ${usedModel} (${requestedModel} was busy).`
+        );
+      } else {
+        setBanner(els.analysisStatus, 'success', 'Visual analysis complete (you can edit it below and regenerate).');
+      }
 
       await runFormatGeneration(config, analysis);
     } catch (err) {
@@ -1445,7 +1586,8 @@ Create a conversion-focused e-commerce product listing:
       groqKey,
       providerMode: providerMode === 'gemini_groq' && groqKey ? 'gemini_groq' : 'gemini',
       geminiModel,
-      groqModel
+      groqModel,
+      autoFallback: Boolean(els.autoFallbackModel.checked)
     };
 
     const prompt = [
@@ -1462,11 +1604,18 @@ Create a conversion-focused e-commerce product listing:
     setBanner(els.generationProgress, 'info', `Refining ${FORMAT_CONFIG[fmt].label} (${mode})...`, true);
 
     try {
-      const updated = await generateTextWithActiveProvider(activeConfig, prompt, (partial) => {
-        appState.outputs[fmt] = partial;
-        els[`${fmt}Output`].value = partial;
-        updateCharCount(fmt);
-      });
+      const { text: updated } = await generateTextWithActiveProvider(
+        activeConfig,
+        prompt,
+        (partial) => {
+          appState.outputs[fmt] = partial;
+          els[`${fmt}Output`].value = partial;
+          updateCharCount(fmt);
+        },
+        (statusMsg) => {
+          setBanner(els.generationProgress, 'info', statusMsg, true);
+        }
+      );
       appState.outputs[fmt] = updated;
       els[`${fmt}Output`].value = updated;
       updateCharCount(fmt);
@@ -1884,6 +2033,7 @@ Create a conversion-focused e-commerce product listing:
 
     els.toneSelect.addEventListener('change', savePreferences);
     els.languageSelect.addEventListener('change', savePreferences);
+    els.autoFallbackModel.addEventListener('change', savePreferences);
 
     els.toggleGeminiKey.addEventListener('click', () => togglePasswordVisibility(els.geminiKey, els.toggleGeminiKey));
     els.toggleGroqKey.addEventListener('click', () => togglePasswordVisibility(els.groqKey, els.toggleGroqKey));

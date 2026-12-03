@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mm-vision-v3';
+const CACHE_NAME = 'mm-vision-v4';
 const SHARE_CACHE_NAME = 'mm-vision-share-v1';
 
 const ASSETS_TO_CACHE = [
