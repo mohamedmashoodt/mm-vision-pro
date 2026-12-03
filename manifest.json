@@ -29,6 +29,22 @@
       "purpose": "maskable"
     }
   ],
+  "screenshots": [
+    {
+      "src": "./screenshots/desktop.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "MM Vision Pro desktop workspace with multi-format content generation"
+    },
+    {
+      "src": "./screenshots/mobile.png",
+      "sizes": "540x720",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "MM Vision Pro mobile PWA layout"
+    }
+  ],
   "shortcuts": [
     {
       "name": "Generate Content",

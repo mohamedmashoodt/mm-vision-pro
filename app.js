@@ -4,6 +4,7 @@
   const STORAGE_PREFS_KEY = 'mmVisionPrefs_v2';
   const STORAGE_KEYS_KEY = 'mmVisionKeys_v2';
   const LEGACY_KEYS_KEY = 'mmVisionKeys';
+  const PRESETS_KEY = 'mmVisionPresets_v1';
   const HISTORY_KEY = 'mmVisionHistory_v2';
   const SHARE_CACHE_NAME = 'mm-vision-share-v1';
 
@@ -26,36 +27,177 @@
     { id: 'llama-3.1-8b-instant', label: 'llama-3.1-8b-instant (Ultra Fast)' }
   ];
 
-  const FORMATS = ['instagram', 'blog', 'youtube', 'email'];
+  const FORMAT_CONFIG = {
+    instagram: { label: 'Instagram', checkboxId: 'genInstagram', filename: 'instagram-caption.txt', maxChars: 2200 },
+    blog: { label: 'Blog', checkboxId: 'genBlog', filename: 'article.md' },
+    youtube: { label: 'YouTube', checkboxId: 'genYoutube', filename: 'youtube-metadata.txt' },
+    email: { label: 'Email', checkboxId: 'genEmail', filename: 'email-campaign.txt' },
+    linkedin: { label: 'LinkedIn', checkboxId: 'genLinkedin', filename: 'linkedin-post.txt', maxChars: 3000 },
+    twitter: { label: 'X / Thread', checkboxId: 'genTwitter', filename: 'x-thread.txt' },
+    tiktok: { label: 'TikTok / Reels', checkboxId: 'genTiktok', filename: 'reels-script.txt' },
+    ecommerce: { label: 'E-Commerce', checkboxId: 'genEcommerce', filename: 'product-listing.txt' }
+  };
+
+  const FORMATS = Object.keys(FORMAT_CONFIG);
+  const SOCIAL_FORMATS = new Set(['instagram', 'linkedin', 'twitter', 'tiktok']);
+
+  const REFINE_INSTRUCTIONS = {
+    shorter: 'Tighten this draft by ~40% while keeping the opening hook, key value, and call to action.',
+    punchier: 'Rewrite this draft with a sharper opening hook, stronger verbs, and higher engagement.',
+    hooks: 'Keep the core content and add a section at the top with 5 distinct scroll-stopping opening hook variations.',
+    casual: 'Rewrite this draft in a warmer, more conversational, approachable voice.',
+    formal: 'Rewrite this draft in a polished, authoritative, executive-professional tone.'
+  };
+
+  const DEMO_ANALYSIS = [
+    '1. SCENE & SUBJECTS - Matte ivory ceramic V-cone pour-over dripper resting on a fluted glass carafe over a warm timber counter, paired with a matching ceramic mug and rising steam.',
+    '2. MOOD, COLORS & AESTHETIC - Warm amber studio lighting, earthy espresso and oak tones, clean minimalist craft aesthetic.',
+    '3. COMPOSITION & KEY DETAILS - Centered hero carafe with strong vertical steam lines, crisp "KYOTO CERAMIC POUR-OVER — Autumn Roast" badge in the upper-left corner.',
+    '4. AUDIENCE HOOKS - Tactile slow-morning ritual, precision craft brewing, seasonal limited-batch appeal.',
+    '5. RECOMMENDED ANGLES - Highlight the slow-brew ritual on social, craftsmanship & thermal retention for e-commerce, and a 3-step brew guide for blog/YouTube.'
+  ].join('\n');
+
+  const DEMO_OUTPUTS = {
+    instagram: [
+      'Slow mornings hit differently when the brew matches the ritual. ☕✨',
+      '',
+      'Meet the Kyoto Ceramic Pour-Over — crafted with precision heat retention so every drop of our Autumn Roast blooms evenly from first pour to final sip.',
+      '',
+      'Settle in, take three deep breaths, and pour your pace today. Link in bio to explore the limited Autumn Roast bundle.',
+      '',
+      '#SpecialtyCoffee #PourOverCoffee #SlowMorning #CoffeeRitual #HomeBarista #CeramicDesign #AutumnRoast #CraftCoffee #MorningRoutine #CoffeeLovers',
+      '',
+      'ALT TEXT: Matte ivory ceramic pour-over dripper over a glass coffee server beside a steaming ceramic mug on a dark wood table.'
+    ].join('\n'),
+    blog: [
+      '# Why Ceramic Pour-Over Makes Your Autumn Brew Taste Cleaner',
+      '',
+      '**SEO Title:** Kyoto Ceramic Pour-Over: Brew Cleaner Coffee at Home',
+      '**Meta Description:** Discover how thermal-retaining ceramic pour-over drippers unlock sweeter, clearer flavor notes in your morning roast.',
+      '',
+      '## The Secret Behind a Balanced Morning Cup',
+      'Great coffee rarely requires complex machinery—it relies on stable water temperature and steady extraction.',
+      '',
+      '## Why Material Matters',
+      '- **Even thermal mass:** Ceramic holds heat evenly throughout a 3-minute brew.',
+      '- **Ribbed extraction:** Guided spiral channels prevent stalling and bitterness.',
+      '- **Built for daily ritual:** Pairs effortlessly with our seasonal **Autumn Roast**.',
+      '',
+      'Ready to upgrade your counter setup? Explore the Kyoto Ceramic Pour-Over collection via our shop link.'
+    ].join('\n'),
+    youtube: [
+      'TITLES:',
+      '1. The 3-Minute Ceramic Pour-Over Method (Cafe Quality at Home)',
+      '2. Why Your Pour-Over Tastes Bitter — And the Simple Fix',
+      '3. Kyoto Ceramic Dripper Review + Autumn Roast Recipe',
+      '',
+      'DESCRIPTION:',
+      'Upgrade your morning coffee ritual with the Kyoto Ceramic Pour-Over Dripper and our seasonal Autumn Roast.',
+      '0:00 Morning setup | 0:45 Bloom & water temp | 1:50 Final pour & tasting notes',
+      '',
+      'TAGS: pour over coffee, ceramic dripper, home barista, specialty coffee, coffee ritual, autumn roast, kyoto ceramic, coffee brewing guide, manual coffee, slow coffee',
+      '',
+      'THUMBNAIL TEXT: 3-MIN CAFE BREW',
+      'COMMUNITY POST: Hot take: manual pour-over beats any pod machine on flavor AND calm. Agree or disagree? ☕👇'
+    ].join('\n'),
+    email: [
+      'SUBJECT A: Your calmer 3-minute morning ritual ☕',
+      'SUBJECT B: Meet the Kyoto Ceramic Pour-Over (+ Autumn Roast)',
+      'PREVIEW: Thermal-balanced ceramic design built for sweeter home brews.',
+      '',
+      'Good morning,',
+      '',
+      'Most mornings start in a rush. The Kyoto Ceramic Pour-Over was designed to bring calm precision back to your kitchen counter—holding steady brewing heat so caramel and toasted-nut notes shine in every cup.',
+      '',
+      'Pair it with our small-batch Autumn Roast while this season’s harvest lasts.',
+      '',
+      '[CTA BUTTON: Shop the Autumn Bundle ->]',
+      '',
+      'P.S. Reply to this email if you want our exact 1:16 water-to-coffee recipe card!'
+    ].join('\n'),
+    linkedin: [
+      'Great product design removes noise until only the ritual remains.',
+      '',
+      'When we created the Kyoto Ceramic Pour-Over for our Autumn Roast launch, we focused on one overlooked variable in home brewing: thermal consistency during the first 90 seconds of extraction.',
+      '',
+      'Three lessons from designing physical products for daily habits:',
+      '1. Tactile materials invite consistency more than digital timers.',
+      '2. Small improvements in heat retention outperform gimmicky add-ons.',
+      '3. People do not just buy tools—they buy 5 quiet minutes before the workday starts.',
+      '',
+      'What is one analog tool on your desk or kitchen counter that quietly improves your day?',
+      '',
+      '#ProductDesign #IndustrialDesign #SpecialtyCoffee #BrandStorytelling'
+    ].join('\n'),
+    twitter: [
+      '1/ Most home pour-overs taste flat for one simple reason: temperature drop during extraction. Here is how a ceramic cone fixes it 🧵👇',
+      '',
+      '2/ Thin plastic cools unevenly. Heavy ceramic pre-warmed for 10 seconds holds steady thermal energy through the bloom.',
+      '',
+      '3/ Pair steady heat with a medium-fine grind and a 45-second bloom, and bitter edges turn into sweet cocoa and caramel notes.',
+      '',
+      '4/ We built the Kyoto Ceramic Pour-Over for this exact 3-minute slow-morning ritual. Check out the Autumn Roast bundle via the link in bio ☕'
+    ].join('\n'),
+    tiktok: [
+      '[0:00-0:03 HOOK - Close-up steam rising over ceramic dripper]',
+      'ON-SCREEN TEXT: Stop drinking bitter morning coffee',
+      'VOICEOVER: "If your home coffee tastes sour or flat, your dripper is losing heat."',
+      '',
+      '[0:04-0:15 BODY - Pouring water in slow spiral]',
+      'ON-SCREEN TEXT: Kyoto Ceramic • 45s Bloom • 1:16 Ratio',
+      'VOICEOVER: "Warm ceramic locks in brewing temperature so Autumn Roast extracts sweet and clean in under 3 minutes."',
+      '',
+      '[0:16-0:22 CTA - Pouring into mug]',
+      'ON-SCREEN TEXT: Autumn Bundle — Link in Bio ☕',
+      'VOICEOVER: "Grab the Kyoto Pour-Over + Autumn Roast set at the link in bio."'
+    ].join('\n'),
+    ecommerce: [
+      'SEO TITLE: Kyoto Ceramic Pour-Over Coffee Dripper & Glass Carafe Set — Ivory Matte',
+      '',
+      'KEY BULLETS:',
+      '• SUPERIOR HEAT RETENTION: High-fired stoneware ceramic keeps brewing temperatures steady for sweeter extraction.',
+      '• EVEN SPIRAL EXTRACTION: Precision inner ribs regulate flow rate and prevent channeling.',
+      '• BARISTA-GRADE CARAFE: Includes heat-resistant borosilicate server and matching stoneware tasting mug.',
+      '• EASY DAILY CLEANUP: Smooth glazed interior rinses clean in seconds and resists coffee oils.',
+      '• GIFT-READY LAUNCH BUNDLE: Ideal centerpiece for home baristas and Autumn Roast coffee enthusiasts.',
+      '',
+      'DESCRIPTION:',
+      'Elevate your daily brew with the Kyoto Ceramic Pour-Over Set. Designed for clarity, warmth, and durability, it transforms any kitchen counter into a calm specialty cafe.'
+    ].join('\n')
+  };
 
   const appState = {
     media: [],
-    outputs: {
-      instagram: '',
-      blog: '',
-      youtube: '',
-      email: ''
-    },
+    outputs: Object.fromEntries(FORMATS.map((fmt) => [fmt, ''])),
+    activeTab: 'instagram',
     blogPreviewOpen: false,
     deferredInstallPrompt: null,
-    isProcessing: false
+    isProcessing: false,
+    isDemo: false
   };
 
   const els = {};
 
   function cacheElements() {
     const ids = [
-      'installPrompt', 'installBtn', 'inputCard', 'dropZone', 'fileInput',
-      'mediaNotice', 'previewGrid', 'contextInput', 'toneSelect', 'languageSelect',
+      'installPrompt', 'installBtn', 'inputCard', 'tryDemoBtn', 'dropZone', 'fileInput',
+      'mediaNotice', 'previewGrid',
+      'brandPresetSelect', 'brandPresetName', 'savePresetBtn', 'deletePresetBtn',
+      'contextInput', 'audienceInput', 'toneSelect', 'languageSelect',
       'providerMode', 'geminiKey', 'toggleGeminiKey', 'geminiModel', 'geminiCustomModel',
       'syncGeminiModelsBtn', 'groqConfigGroup', 'groqKey', 'toggleGroqKey',
       'groqModel', 'groqCustomModel', 'syncGroqModelsBtn', 'sessionOnlyKeys',
       'saveKeysBtn', 'testKeysBtn', 'clearKeysBtn', 'keyStatus',
+      'selectAllFormatsBtn', 'selectSocialFormatsBtn',
       'genInstagram', 'genBlog', 'genYoutube', 'genEmail',
+      'genLinkedin', 'genTwitter', 'genTiktok', 'genEcommerce',
       'processBtn', 'clearAllBtn', 'generationProgress',
       'analysisSection', 'analysisStatus', 'analysisBox', 'copyAnalysisBtn', 'regenFromAnalysisBtn',
-      'outputSection', 'instagramOutput', 'blogOutput', 'youtubeOutput', 'emailOutput',
+      'outputSection', 'exportAllMdBtn', 'exportAllJsonBtn',
+      'instagramOutput', 'blogOutput', 'youtubeOutput', 'emailOutput',
+      'linkedinOutput', 'twitterOutput', 'tiktokOutput', 'ecommerceOutput',
       'instagramCount', 'blogCount', 'youtubeCount', 'emailCount',
+      'linkedinCount', 'twitterCount', 'tiktokCount', 'ecommerceCount',
       'toggleBlogPreviewBtn', 'blogPreview',
       'historySection', 'historyList', 'clearHistoryBtn'
     ];
@@ -151,16 +293,28 @@
     if (!textarea || !countEl) return;
 
     const len = textarea.value.length;
-    countEl.textContent = `${len.toLocaleString()} chars`;
-    if (format === 'instagram' && len > 2200) {
+    const maxChars = FORMAT_CONFIG[format]?.maxChars;
+    if (maxChars && len > maxChars) {
       countEl.classList.add('warn');
-      countEl.textContent = `${len.toLocaleString()} / 2,200 chars`;
+      countEl.textContent = `${len.toLocaleString()} / ${maxChars.toLocaleString()} chars`;
     } else {
       countEl.classList.remove('warn');
+      countEl.textContent = `${len.toLocaleString()} chars`;
     }
   }
 
-  // ---------- Key & Preference Storage ----------
+  function setProcessingLock(locked) {
+    appState.isProcessing = locked;
+    els.processBtn.disabled = locked;
+    els.processBtn.textContent = locked ? 'Processing...' : 'Generate Content';
+    els.regenFromAnalysisBtn.disabled = locked;
+    els.tryDemoBtn.disabled = locked;
+    document.querySelectorAll('.refine-btn').forEach((btn) => {
+      btn.disabled = locked;
+    });
+  }
+
+  // ---------- Storage, Keys & Brand Presets ----------
 
   function safeParseJson(raw, fallback) {
     if (!raw) return fallback;
@@ -180,7 +334,6 @@
     if (prefs.groqModel) setModelSelection(els.groqModel, els.groqCustomModel, prefs.groqModel);
     updateProviderUI();
 
-    // Check sessionStorage first, then localStorage, then legacy key format
     const sessionKeys = safeParseJson(sessionStorage.getItem(STORAGE_KEYS_KEY), null);
     const localKeys = safeParseJson(localStorage.getItem(STORAGE_KEYS_KEY), null);
     const legacyKeys = safeParseJson(localStorage.getItem(LEGACY_KEYS_KEY), null);
@@ -253,6 +406,82 @@
     sessionStorage.removeItem(STORAGE_KEYS_KEY);
     setBanner(els.keyStatus, 'info', 'Stored API keys removed from this browser.');
     clearStatusAfter(els.keyStatus);
+  }
+
+  function loadPresets() {
+    return safeParseJson(localStorage.getItem(PRESETS_KEY), []);
+  }
+
+  function renderPresetOptions(selectedName = '') {
+    const presets = loadPresets();
+    els.brandPresetSelect.replaceChildren();
+
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = 'None (Custom settings)';
+    els.brandPresetSelect.appendChild(defaultOpt);
+
+    presets.forEach((p) => {
+      const opt = document.createElement('option');
+      opt.value = p.name;
+      opt.textContent = p.name;
+      els.brandPresetSelect.appendChild(opt);
+    });
+
+    if (selectedName && presets.some((p) => p.name === selectedName)) {
+      els.brandPresetSelect.value = selectedName;
+    }
+  }
+
+  function saveBrandPreset() {
+    const name = els.brandPresetName.value.trim() || els.brandPresetSelect.value.trim();
+    if (!name) {
+      setBanner(els.mediaNotice, 'error', 'Enter a preset name before saving.');
+      els.brandPresetName.focus();
+      return;
+    }
+
+    const entry = {
+      name,
+      context: els.contextInput.value.trim(),
+      audience: els.audienceInput.value.trim(),
+      tone: els.toneSelect.value,
+      language: els.languageSelect.value
+    };
+
+    const presets = loadPresets().filter((p) => p.name !== name);
+    presets.unshift(entry);
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(presets.slice(0, 20)));
+    els.brandPresetName.value = '';
+    renderPresetOptions(name);
+    setBanner(els.mediaNotice, 'success', `Brand preset "${name}" saved.`);
+    clearStatusAfter(els.mediaNotice, 3000);
+  }
+
+  function applyBrandPreset(name) {
+    if (!name) return;
+    const preset = loadPresets().find((p) => p.name === name);
+    if (!preset) return;
+    els.contextInput.value = preset.context || '';
+    els.audienceInput.value = preset.audience || '';
+    if (preset.tone) els.toneSelect.value = preset.tone;
+    if (preset.language) els.languageSelect.value = preset.language;
+    savePreferences();
+    setBanner(els.mediaNotice, 'info', `Applied preset "${preset.name}".`);
+    clearStatusAfter(els.mediaNotice, 2500);
+  }
+
+  function deleteBrandPreset() {
+    const name = els.brandPresetSelect.value;
+    if (!name) {
+      setBanner(els.mediaNotice, 'error', 'Select a saved brand preset to delete.');
+      return;
+    }
+    const remaining = loadPresets().filter((p) => p.name !== name);
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(remaining));
+    renderPresetOptions('');
+    setBanner(els.mediaNotice, 'info', `Deleted preset "${name}".`);
+    clearStatusAfter(els.mediaNotice, 2500);
   }
 
   // ---------- Media Processing (Images & Video Frames) ----------
@@ -422,6 +651,7 @@
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
 
+    appState.isDemo = false;
     setBanner(els.mediaNotice, 'info', 'Preparing media...', true);
     const warnings = [];
     let addedCount = 0;
@@ -587,7 +817,7 @@
     flushList();
   }
 
-  // ---------- API Clients (Gemini Interactions + Groq) ----------
+  // ---------- API & SSE Streaming Clients ----------
 
   async function extractApiError(response, providerName) {
     let detail = `HTTP ${response.status}`;
@@ -612,7 +842,6 @@
       throw new Error(data?.error?.message || 'Gemini interaction failed.');
     }
 
-    // Current Interactions API schema (steps[])
     if (Array.isArray(data?.steps)) {
       const chunks = [];
       for (const step of data.steps) {
@@ -627,7 +856,6 @@
       if (chunks.length > 0) return chunks.join('\n').trim();
     }
 
-    // Legacy Interactions fallback (outputs[])
     if (Array.isArray(data?.outputs)) {
       const text = data.outputs
         .filter((out) => out?.type === 'text' && out.text)
@@ -637,7 +865,6 @@
       if (text) return text;
     }
 
-    // Fallback for generateContent shape (candidates[])
     if (Array.isArray(data?.candidates) && data.candidates[0]?.content?.parts) {
       const text = data.candidates[0].content.parts
         .map((part) => part.text || '')
@@ -649,7 +876,54 @@
     throw new Error('Gemini returned an empty response.');
   }
 
-  async function callGeminiInteraction(apiKey, model, inputItems) {
+  async function readSseStream(response, onPayload) {
+    if (!response.body) {
+      throw new Error('Streaming response body unavailable.');
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() || '';
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(payload);
+        } catch {
+          parsed = null;
+        }
+        if (parsed) {
+          onPayload(parsed);
+        }
+      }
+    }
+
+    if (buffer.trim().startsWith('data:')) {
+      const payload = buffer.trim().slice(5).trim();
+      if (payload && payload !== '[DONE]') {
+        try {
+          onPayload(JSON.parse(payload));
+        } catch {
+          // Ignore incomplete trailing line
+        }
+      }
+    }
+  }
+
+  async function callGeminiInteraction(apiKey, model, inputItems, onStreamUpdate = null) {
+    const useStream = typeof onStreamUpdate === 'function';
     const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
       method: 'POST',
       headers: {
@@ -659,6 +933,7 @@
       body: JSON.stringify({
         model,
         store: false,
+        stream: useStream,
         input: inputItems
       })
     });
@@ -667,11 +942,47 @@
       throw await extractApiError(response, 'Gemini API');
     }
 
-    const data = await response.json();
-    return extractGeminiText(data);
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    if (!useStream || contentType.includes('application/json')) {
+      const data = await response.json();
+      const fullText = extractGeminiText(data);
+      if (useStream) onStreamUpdate(fullText);
+      return fullText;
+    }
+
+    let accumulated = '';
+    let completedFallback = '';
+    await readSseStream(response, (ev) => {
+      if (ev.event_type === 'error' || ev.error) {
+        throw new Error(ev.error?.message || ev.message || 'Gemini streaming error.');
+      }
+      if (ev.event_type === 'interaction.status_update' && ev.status === 'failed') {
+        throw new Error(ev.error?.message || 'Gemini interaction failed.');
+      }
+      if (ev.event_type === 'step.delta' && ev.delta?.type === 'text' && ev.delta.text) {
+        accumulated += ev.delta.text;
+        onStreamUpdate(accumulated);
+      } else if (ev.event_type === 'interaction.completed' && ev.interaction) {
+        try {
+          completedFallback = extractGeminiText(ev.interaction);
+        } catch {
+          // Keep streamed accumulated text
+        }
+      }
+    });
+
+    const finalText = (accumulated || completedFallback).trim();
+    if (!finalText) {
+      throw new Error('Gemini stream completed with empty output.');
+    }
+    if (finalText !== accumulated) {
+      onStreamUpdate(finalText);
+    }
+    return finalText;
   }
 
-  async function callGroqChat(apiKey, model, promptText) {
+  async function callGroqChat(apiKey, model, promptText, onStreamUpdate = null) {
+    const useStream = typeof onStreamUpdate === 'function';
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -682,7 +993,8 @@
         model,
         messages: [{ role: 'user', content: promptText }],
         max_tokens: 1800,
-        temperature: 0.7
+        temperature: 0.7,
+        stream: useStream
       })
     });
 
@@ -690,12 +1002,32 @@
       throw await extractApiError(response, 'Groq API');
     }
 
-    const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content?.trim();
-    if (!content) {
-      throw new Error('Groq returned an empty response.');
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    if (!useStream || contentType.includes('application/json')) {
+      const data = await response.json();
+      const content = data?.choices?.[0]?.message?.content?.trim();
+      if (!content) throw new Error('Groq returned an empty response.');
+      if (useStream) onStreamUpdate(content);
+      return content;
     }
-    return content;
+
+    let accumulated = '';
+    await readSseStream(response, (ev) => {
+      if (ev.error) {
+        throw new Error(ev.error?.message || 'Groq streaming error.');
+      }
+      const delta = ev?.choices?.[0]?.delta?.content;
+      if (delta) {
+        accumulated += delta;
+        onStreamUpdate(accumulated);
+      }
+    });
+
+    const finalText = accumulated.trim();
+    if (!finalText) {
+      throw new Error('Groq stream completed with empty output.');
+    }
+    return finalText;
   }
 
   async function syncGeminiModels(silent = false) {
@@ -807,17 +1139,19 @@
 
   function buildAnalysisPrompt() {
     const context = els.contextInput.value.trim();
+    const audience = els.audienceInput.value.trim();
     const itemLabel = appState.media.length === 1 ? 'this visual' : `these ${appState.media.length} visuals/frames`;
     return [
       `Analyze ${itemLabel} for a content creator.`,
       context ? `CREATOR CONTEXT / NOTES: ${context}` : '',
+      audience ? `TARGET AUDIENCE / KEYWORDS: ${audience}` : '',
       '',
       'Provide concise, structured, actionable notes covering:',
       '1. SCENE & SUBJECTS - What is shown across the media?',
       '2. MOOD, COLORS & AESTHETIC - Lighting, palette, emotional feel',
       '3. COMPOSITION & KEY DETAILS - Focal points, visible products/text/actions',
       '4. AUDIENCE HOOKS - What makes this compelling or shareable?',
-      '5. RECOMMENDED ANGLES - Best story angles for social, blog, video, and email'
+      '5. RECOMMENDED ANGLES - Best angles across social, blog, video, email, and e-commerce'
     ]
       .filter(Boolean)
       .join('\n');
@@ -825,6 +1159,7 @@
 
   function buildFormatPrompts(analysisText) {
     const context = els.contextInput.value.trim();
+    const audience = els.audienceInput.value.trim();
     const tone = els.toneSelect.value;
     const language = els.languageSelect.value;
 
@@ -832,6 +1167,7 @@
       `LANGUAGE: Write the entire response in ${language}.`,
       `TONE & STYLE: ${tone}.`,
       context ? `CREATOR CONTEXT / CTA: ${context}` : '',
+      audience ? `TARGET AUDIENCE / BRAND KEYWORDS: ${audience}` : '',
       '',
       `VISUAL ANALYSIS:\n${analysisText}`
     ]
@@ -871,24 +1207,52 @@ Create a ready-to-send email campaign:
 3. OPENING HOOK
 4. BODY COPY (2-3 crisp paragraphs)
 5. CTA BUTTON LABEL + LINK PLACEHOLDER
-6. PS LINE`
+6. PS LINE`,
+
+      linkedin: `${sharedHeader}
+
+Create a high-engagement LinkedIn post (under 3,000 characters):
+1. STRONG OPENING HOOK (first 2 lines before "see more")
+2. STORY / INSIGHT BODY (short scannable paragraphs or 3 numbered takeaways)
+3. CONVERSATION-STARTING QUESTION CTA
+4. 3-5 RELEVANT HASHTAGS`,
+
+      twitter: `${sharedHeader}
+
+Create an X / Twitter thread (4-6 numbered posts, each strictly <= 280 characters):
+1. Post 1: Scroll-stopping hook + thread indicator
+2. Posts 2-5: Clear takeaways, details, or story beats grounded in the visual
+3. Final post: Summary + CTA`,
+
+      tiktok: `${sharedHeader}
+
+Create a 20-35 second TikTok / Instagram Reels short-form video script:
+1. [0:00-0:03 HOOK]: Visual direction, on-screen text overlay, and spoken line
+2. [0:04-0:20 BODY]: 2-3 beat-by-beat shots, on-screen text, and voiceover script
+3. [0:21-0:30 CTA]: Closing visual + spoken/text CTA
+4. SHORT CAPTION + 5 HASHTAGS`,
+
+      ecommerce: `${sharedHeader}
+
+Create a conversion-focused e-commerce product listing:
+1. SEO PRODUCT TITLE (<= 120 chars)
+2. 5 BENEFIT-DRIVEN BULLET POINTS (BOLD LABEL: concise benefit + detail)
+3. PRODUCT DESCRIPTION (2 engaging paragraphs)
+4. 10 SEARCH KEYWORDS / TAGS`
     };
   }
 
-  // ---------- Generation Pipeline ----------
+  // ---------- Generation, Streaming & Quick Refinements ----------
 
   function getCheckedFormats() {
-    return {
-      instagram: els.genInstagram.checked,
-      blog: els.genBlog.checked,
-      youtube: els.genYoutube.checked,
-      email: els.genEmail.checked
-    };
+    return Object.fromEntries(
+      FORMATS.map((fmt) => [fmt, Boolean(els[FORMAT_CONFIG[fmt].checkboxId]?.checked)])
+    );
   }
 
   function validateGenerationInputs(requireMedia) {
     if (requireMedia && appState.media.length === 0) {
-      setBanner(els.generationProgress, 'error', 'Add at least one photo or video first.');
+      setBanner(els.generationProgress, 'error', 'Add a photo/video first, or click "Try Sample Demo".');
       return null;
     }
 
@@ -899,7 +1263,7 @@ Create a ready-to-send email campaign:
     const groqModel = getSelectedModel(els.groqModel, els.groqCustomModel);
 
     if (!geminiKey) {
-      setBanner(els.generationProgress, 'error', 'Please enter your Gemini API key.');
+      setBanner(els.generationProgress, 'error', 'Please enter your Gemini API key (or use "Try Sample Demo").');
       els.geminiKey.focus();
       return null;
     }
@@ -921,6 +1285,18 @@ Create a ready-to-send email campaign:
     return { geminiKey, groqKey, providerMode, geminiModel, groqModel, checked };
   }
 
+  async function generateTextWithActiveProvider(config, promptText, onStreamUpdate) {
+    if (config.providerMode === 'gemini_groq') {
+      return callGroqChat(config.groqKey, config.groqModel, promptText, onStreamUpdate);
+    }
+    return callGeminiInteraction(
+      config.geminiKey,
+      config.geminiModel,
+      [{ type: 'text', text: promptText }],
+      onStreamUpdate
+    );
+  }
+
   async function runFormatGeneration(config, analysisText) {
     const prompts = buildFormatPrompts(analysisText);
     const selectedFormats = FORMATS.filter((fmt) => config.checked[fmt]);
@@ -929,24 +1305,24 @@ Create a ready-to-send email campaign:
     switchTab(selectedFormats[0]);
 
     selectedFormats.forEach((fmt) => {
-      const box = els[`${fmt}Output`];
-      box.value = 'Generating...';
+      els[`${fmt}Output`].value = 'Streaming...';
       updateCharCount(fmt);
     });
 
     setBanner(
       els.generationProgress,
       'info',
-      `Generating ${selectedFormats.length} format(s) in parallel via ${config.providerMode === 'gemini_groq' ? config.groqModel : config.geminiModel}...`,
+      `Streaming ${selectedFormats.length} format(s) in parallel via ${config.providerMode === 'gemini_groq' ? config.groqModel : config.geminiModel}...`,
       true
     );
 
     const results = await Promise.allSettled(
       selectedFormats.map(async (fmt) => {
-        const text =
-          config.providerMode === 'gemini_groq'
-            ? await callGroqChat(config.groqKey, config.groqModel, prompts[fmt])
-            : await callGeminiInteraction(config.geminiKey, config.geminiModel, [{ type: 'text', text: prompts[fmt] }]);
+        const text = await generateTextWithActiveProvider(config, prompts[fmt], (partial) => {
+          appState.outputs[fmt] = partial;
+          els[`${fmt}Output`].value = partial;
+          updateCharCount(fmt);
+        });
 
         appState.outputs[fmt] = text;
         els[`${fmt}Output`].value = text;
@@ -986,15 +1362,14 @@ Create a ready-to-send email campaign:
     const config = validateGenerationInputs(true);
     if (!config) return;
 
+    appState.isDemo = false;
     savePreferences();
-    appState.isProcessing = true;
-    els.processBtn.disabled = true;
-    els.processBtn.textContent = 'Processing...';
-    els.regenFromAnalysisBtn.disabled = true;
+    setProcessingLock(true);
 
     els.analysisSection.classList.remove('hidden');
+    els.analysisBox.value = '';
     setBanner(els.analysisStatus, 'info', `Analyzing ${appState.media.length} visual item(s) with ${config.geminiModel}...`, true);
-    setBanner(els.generationProgress, 'info', 'Step 1/2: Visual analysis running...', true);
+    setBanner(els.generationProgress, 'info', 'Step 1/2: Streaming visual analysis...', true);
 
     try {
       const inputItems = [
@@ -1006,7 +1381,9 @@ Create a ready-to-send email campaign:
         }))
       ];
 
-      const analysis = await callGeminiInteraction(config.geminiKey, config.geminiModel, inputItems);
+      const analysis = await callGeminiInteraction(config.geminiKey, config.geminiModel, inputItems, (partial) => {
+        els.analysisBox.value = partial;
+      });
       els.analysisBox.value = analysis;
       setBanner(els.analysisStatus, 'success', 'Visual analysis complete (you can edit it below and regenerate).');
 
@@ -1015,10 +1392,7 @@ Create a ready-to-send email campaign:
       setBanner(els.analysisStatus, 'error', err.message);
       setBanner(els.generationProgress, 'error', 'Stopped during visual analysis.');
     } finally {
-      appState.isProcessing = false;
-      els.processBtn.disabled = false;
-      els.processBtn.textContent = 'Generate Content';
-      els.regenFromAnalysisBtn.disabled = false;
+      setProcessingLock(false);
     }
   }
 
@@ -1033,21 +1407,178 @@ Create a ready-to-send email campaign:
     const config = validateGenerationInputs(false);
     if (!config) return;
 
+    appState.isDemo = false;
     savePreferences();
-    appState.isProcessing = true;
-    els.processBtn.disabled = true;
-    els.regenFromAnalysisBtn.disabled = true;
+    setProcessingLock(true);
 
     try {
       await runFormatGeneration(config, analysis);
     } finally {
-      appState.isProcessing = false;
-      els.processBtn.disabled = false;
-      els.regenFromAnalysisBtn.disabled = false;
+      setProcessingLock(false);
     }
   }
 
-  // ---------- History ----------
+  async function refineActiveTab(mode) {
+    if (appState.isProcessing) return;
+    const fmt = appState.activeTab;
+    const currentText = els[`${fmt}Output`]?.value.trim();
+    const instruction = REFINE_INSTRUCTIONS[mode];
+    if (!currentText || !instruction) return;
+
+    const geminiKey = els.geminiKey.value.trim();
+    const groqKey = els.groqKey.value.trim();
+    const providerMode = els.providerMode.value;
+    const geminiModel = getSelectedModel(els.geminiModel, els.geminiCustomModel);
+    const groqModel = getSelectedModel(els.groqModel, els.groqCustomModel);
+
+    if (!geminiKey && !(providerMode === 'gemini_groq' && groqKey)) {
+      setBanner(
+        els.generationProgress,
+        'error',
+        'Add a Gemini API key (or Groq key in dual mode) to run live quick refinements.'
+      );
+      return;
+    }
+
+    const activeConfig = {
+      geminiKey,
+      groqKey,
+      providerMode: providerMode === 'gemini_groq' && groqKey ? 'gemini_groq' : 'gemini',
+      geminiModel,
+      groqModel
+    };
+
+    const prompt = [
+      `Platform: ${FORMAT_CONFIG[fmt].label}`,
+      `Language: ${els.languageSelect.value}`,
+      `Instruction: ${instruction}`,
+      'Return only the revised ready-to-use content without preamble.',
+      '',
+      'CURRENT DRAFT:',
+      currentText
+    ].join('\n');
+
+    setProcessingLock(true);
+    setBanner(els.generationProgress, 'info', `Refining ${FORMAT_CONFIG[fmt].label} (${mode})...`, true);
+
+    try {
+      const updated = await generateTextWithActiveProvider(activeConfig, prompt, (partial) => {
+        appState.outputs[fmt] = partial;
+        els[`${fmt}Output`].value = partial;
+        updateCharCount(fmt);
+      });
+      appState.outputs[fmt] = updated;
+      els[`${fmt}Output`].value = updated;
+      updateCharCount(fmt);
+      if (fmt === 'blog' && appState.blogPreviewOpen) {
+        renderSafeMarkdown(els.blogPreview, updated);
+      }
+      setBanner(els.generationProgress, 'success', `Refined ${FORMAT_CONFIG[fmt].label} draft.`);
+    } catch (err) {
+      setBanner(els.generationProgress, 'error', err.message);
+    } finally {
+      setProcessingLock(false);
+    }
+  }
+
+  // ---------- Zero-Key Sample Demo Mode ----------
+
+  async function runSampleDemo() {
+    if (appState.isProcessing) return;
+
+    setBanner(els.mediaNotice, 'info', 'Loading sample demo...', true);
+    try {
+      const res = await fetch('./assets/sample-product.png');
+      if (!res.ok) throw new Error('Could not load bundled sample image.');
+      const blob = await res.blob();
+      const sampleFile = new File([blob], 'sample-product.png', { type: 'image/png' });
+      const items = await prepareImageFile(sampleFile);
+
+      appState.media = items;
+      appState.isDemo = true;
+      updatePreview();
+
+      els.contextInput.value = 'Kyoto Ceramic Pour-Over Dripper — Autumn Roast launch, link in bio';
+      els.audienceInput.value = 'Specialty coffee lovers & home baristas';
+      els.toneSelect.value = 'Warm storytelling';
+      els.languageSelect.value = 'English';
+
+      FORMATS.forEach((fmt) => {
+        els[FORMAT_CONFIG[fmt].checkboxId].checked = true;
+      });
+
+      els.analysisSection.classList.remove('hidden');
+      els.analysisBox.value = DEMO_ANALYSIS;
+      setBanner(
+        els.analysisStatus,
+        'info',
+        'Sample demo loaded (no API key used). Add your Gemini key to analyze your own photos or videos.'
+      );
+
+      els.outputSection.classList.remove('hidden');
+      FORMATS.forEach((fmt) => {
+        const text = DEMO_OUTPUTS[fmt] || '';
+        appState.outputs[fmt] = text;
+        els[`${fmt}Output`].value = text;
+        updateCharCount(fmt);
+      });
+
+      if (appState.blogPreviewOpen) {
+        renderSafeMarkdown(els.blogPreview, els.blogOutput.value);
+      }
+
+      switchTab('instagram');
+      setBanner(els.mediaNotice, 'success', 'Demo loaded with 8 ready-to-edit platform formats.');
+      setBanner(els.generationProgress, 'info', 'Demo mode active — paste a Gemini API key when ready to generate live AI copy.');
+      els.outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      setBanner(els.mediaNotice, 'error', err.message);
+    }
+  }
+
+  // ---------- Exports & History ----------
+
+  function triggerTextDownload(text, filename, mimeType = 'text/plain;charset=utf-8') {
+    const blob = new Blob([text], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function exportAllMarkdown() {
+    const sections = ['# MM Vision Pro Export', ''];
+    const analysis = els.analysisBox.value.trim();
+    if (analysis) {
+      sections.push('## Visual Analysis', '', analysis, '');
+    }
+    FORMATS.forEach((fmt) => {
+      const content = els[`${fmt}Output`].value.trim();
+      if (content) {
+        sections.push(`## ${FORMAT_CONFIG[fmt].label}`, '', content, '');
+      }
+    });
+    triggerTextDownload(sections.join('\n'), 'mm-vision-pro-bundle.md', 'text/markdown;charset=utf-8');
+  }
+
+  function exportAllJson() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      context: els.contextInput.value.trim(),
+      audience: els.audienceInput.value.trim(),
+      tone: els.toneSelect.value,
+      language: els.languageSelect.value,
+      analysis: els.analysisBox.value.trim(),
+      outputs: Object.fromEntries(
+        FORMATS.map((fmt) => [fmt, els[`${fmt}Output`].value.trim()]).filter(([, val]) => Boolean(val))
+      )
+    };
+    triggerTextDownload(JSON.stringify(payload, null, 2), 'mm-vision-pro-bundle.json', 'application/json;charset=utf-8');
+  }
 
   function loadHistory() {
     return safeParseJson(localStorage.getItem(HISTORY_KEY), []);
@@ -1068,7 +1599,6 @@ Create a ready-to-send email campaign:
     try {
       localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
     } catch {
-      // Trim thumbnails if storage quota is tight
       const compact = next.map((item, idx) => (idx === 0 ? { ...item, thumbDataUrl: '' } : item));
       try {
         localStorage.setItem(HISTORY_KEY, JSON.stringify(compact.slice(0, 3)));
@@ -1145,9 +1675,12 @@ Create a ready-to-send email campaign:
     });
   }
 
-  // ---------- Tabs, Copy, Share, Download ----------
+  // ---------- Tabs, Copy, Share, Clear ----------
 
   function switchTab(tabName) {
+    if (!FORMAT_CONFIG[tabName]) return;
+    appState.activeTab = tabName;
+
     document.querySelectorAll('.tab').forEach((tab) => {
       const isMatch = tab.dataset.tab === tabName;
       tab.classList.toggle('active', isMatch);
@@ -1204,20 +1737,12 @@ Create a ready-to-send email campaign:
     const el = document.getElementById(targetId);
     if (!el) return;
     const text = 'value' in el ? el.value : el.textContent;
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename || 'content.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    triggerTextDownload(text, filename || 'content.txt');
   }
 
   function clearAll() {
     appState.media = [];
-    appState.outputs = { instagram: '', blog: '', youtube: '', email: '' };
+    appState.isDemo = false;
     els.fileInput.value = '';
     els.previewGrid.replaceChildren();
     els.mediaNotice.replaceChildren();
@@ -1228,6 +1753,7 @@ Create a ready-to-send email campaign:
     els.outputSection.classList.add('hidden');
 
     FORMATS.forEach((fmt) => {
+      appState.outputs[fmt] = '';
       els[`${fmt}Output`].value = '';
       updateCharCount(fmt);
     });
@@ -1274,7 +1800,6 @@ Create a ready-to-send email campaign:
   // ---------- Event Wiring ----------
 
   function bindEvents() {
-    // PWA install banner
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       appState.deferredInstallPrompt = e;
@@ -1289,7 +1814,8 @@ Create a ready-to-send email campaign:
       els.installPrompt.classList.remove('visible');
     });
 
-    // Drop zone & file input
+    els.tryDemoBtn.addEventListener('click', runSampleDemo);
+
     els.dropZone.addEventListener('click', () => els.fileInput.click());
     els.dropZone.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -1316,12 +1842,28 @@ Create a ready-to-send email campaign:
       handleFiles(selected);
     });
 
-    // Clipboard image paste support
     document.addEventListener('paste', (e) => {
       const files = Array.from(e.clipboardData?.files || []);
       if (files.some((f) => f.type.startsWith('image/') || f.type.startsWith('video/'))) {
         handleFiles(files);
       }
+    });
+
+    // Brand presets
+    els.brandPresetSelect.addEventListener('change', () => applyBrandPreset(els.brandPresetSelect.value));
+    els.savePresetBtn.addEventListener('click', saveBrandPreset);
+    els.deletePresetBtn.addEventListener('click', deleteBrandPreset);
+
+    // Format group quick toggles
+    els.selectAllFormatsBtn.addEventListener('click', () => {
+      FORMATS.forEach((fmt) => {
+        els[FORMAT_CONFIG[fmt].checkboxId].checked = true;
+      });
+    });
+    els.selectSocialFormatsBtn.addEventListener('click', () => {
+      FORMATS.forEach((fmt) => {
+        els[FORMAT_CONFIG[fmt].checkboxId].checked = SOCIAL_FORMATS.has(fmt);
+      });
     });
 
     // API config controls
@@ -1371,13 +1913,18 @@ Create a ready-to-send email campaign:
     els.clearAllBtn.addEventListener('click', clearAll);
     els.copyAnalysisBtn.addEventListener('click', () => copyFromElement('analysisBox', els.copyAnalysisBtn));
     els.regenFromAnalysisBtn.addEventListener('click', regenerateFromAnalysis);
+    els.exportAllMdBtn.addEventListener('click', exportAllMarkdown);
+    els.exportAllJsonBtn.addEventListener('click', exportAllJson);
 
-    // Output tabs
+    // Output tabs & quick refinements
     document.querySelectorAll('.tab').forEach((tab) => {
       tab.addEventListener('click', () => switchTab(tab.dataset.tab));
     });
 
-    // Live character counters & markdown sync
+    document.querySelectorAll('.refine-btn').forEach((btn) => {
+      btn.addEventListener('click', () => refineActiveTab(btn.dataset.refine));
+    });
+
     FORMATS.forEach((fmt) => {
       els[`${fmt}Output`].addEventListener('input', () => {
         appState.outputs[fmt] = els[`${fmt}Output`].value;
@@ -1398,7 +1945,6 @@ Create a ready-to-send email campaign:
       }
     });
 
-    // Output action buttons (copy, share, download)
     document.querySelectorAll('.action-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const { action, target, title, filename } = btn.dataset;
@@ -1408,7 +1954,6 @@ Create a ready-to-send email campaign:
       });
     });
 
-    // History clear
     els.clearHistoryBtn.addEventListener('click', () => {
       localStorage.removeItem(HISTORY_KEY);
       renderHistory();
@@ -1420,6 +1965,7 @@ Create a ready-to-send email campaign:
     populateModelSelect(els.geminiModel, els.geminiCustomModel, DEFAULT_GEMINI_MODELS, DEFAULT_GEMINI_MODELS[0].id);
     populateModelSelect(els.groqModel, els.groqCustomModel, DEFAULT_GROQ_MODELS, DEFAULT_GROQ_MODELS[0].id);
     loadSettings();
+    renderPresetOptions('');
     bindEvents();
     renderHistory();
 

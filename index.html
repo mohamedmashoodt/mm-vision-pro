@@ -21,7 +21,7 @@
     <header>
       <div class="logo">MM Vision Pro</div>
       <div class="tagline">Free AI-Powered Content Creator</div>
-      <div class="version">v2.0 • Gemini + Groq • Open Source</div>
+      <div class="version">v2.1 • Gemini + Groq • Streaming &amp; Brand Presets</div>
     </header>
 
     <div class="pwa-install" id="installPrompt">
@@ -34,14 +34,17 @@
 
     <div class="card banner-card">
       <div class="info-box">
-        <strong>100% Free &amp; Open Source</strong> — Runs directly in your browser using your own API keys (Gemini-only or Gemini + Groq). No backend, no tracking, no ads.
+        <strong>100% Free &amp; Open Source</strong> — Runs directly in your browser using your own API keys (Gemini-only or Gemini + Groq) with real-time streaming, 8 platforms, and zero tracking.
       </div>
     </div>
 
     <div class="grid">
-      <!-- Media Input & Prompt Context -->
+      <!-- Media Input & Brand Context -->
       <div class="card full-width" id="inputCard">
-        <div class="card-title">Content Input</div>
+        <div class="card-header-row">
+          <div class="card-title">Content Input</div>
+          <button type="button" class="btn btn-demo btn-small" id="tryDemoBtn">Try Sample Demo (No Key Needed)</button>
+        </div>
 
         <div class="input-section">
           <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Upload photos or videos by clicking, dragging, or pasting">
@@ -54,10 +57,31 @@
           <div class="preview-grid" id="previewGrid"></div>
         </div>
 
-        <div class="subgrid-3">
+        <div class="brand-bar">
           <div>
-            <label class="input-label" for="contextInput">Context / Product / CTA (Optional)</label>
-            <input type="text" id="contextInput" placeholder="e.g., Launching handmade ceramic mugs, link in bio">
+            <label class="input-label" for="brandPresetSelect">Brand Preset</label>
+            <select id="brandPresetSelect">
+              <option value="">None (Custom settings)</option>
+            </select>
+          </div>
+          <div>
+            <label class="input-label" for="brandPresetName">Save Current As Preset</label>
+            <input type="text" id="brandPresetName" placeholder="e.g., My Coffee Brand">
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-small" id="savePresetBtn">Save Preset</button>
+            <button type="button" class="btn btn-secondary btn-small" id="deletePresetBtn">Delete</button>
+          </div>
+        </div>
+
+        <div class="subgrid-4">
+          <div>
+            <label class="input-label" for="contextInput">Context / Product / CTA</label>
+            <input type="text" id="contextInput" placeholder="e.g., Handmade ceramic dripper, link in bio">
+          </div>
+          <div>
+            <label class="input-label" for="audienceInput">Audience / Brand Keywords</label>
+            <input type="text" id="audienceInput" placeholder="e.g., Home baristas, #slowmorning">
           </div>
           <div>
             <label class="input-label" for="toneSelect">Tone &amp; Style</label>
@@ -106,7 +130,7 @@
         </div>
 
         <div class="input-section">
-          <label class="input-label" for="geminiKey">Gemini API Key (Required)</label>
+          <label class="input-label" for="geminiKey">Gemini API Key (Required for Live AI)</label>
           <div class="input-with-btn">
             <input type="password" id="geminiKey" autocomplete="off" placeholder="Paste your Gemini API key">
             <button type="button" class="icon-btn" id="toggleGeminiKey" aria-label="Show or hide Gemini API key">Show</button>
@@ -168,27 +192,48 @@
 
       <!-- Output Formats & Action -->
       <div class="card">
-        <div class="card-title">Generate Formats</div>
+        <div class="card-header-row">
+          <div class="card-title">Generate Formats</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-small" id="selectAllFormatsBtn">All</button>
+            <button type="button" class="btn btn-secondary btn-small" id="selectSocialFormatsBtn">Social</button>
+          </div>
+        </div>
 
-        <label class="checkbox-group">
-          <input type="checkbox" id="genInstagram" checked>
-          <span class="checkbox-label">Instagram (Caption, Hashtags, Alt Text)</span>
-        </label>
-
-        <label class="checkbox-group">
-          <input type="checkbox" id="genBlog" checked>
-          <span class="checkbox-label">Blog Article (SEO Title, Meta, Markdown Post)</span>
-        </label>
-
-        <label class="checkbox-group">
-          <input type="checkbox" id="genYoutube" checked>
-          <span class="checkbox-label">YouTube (Title, Description, Tags, Community Post)</span>
-        </label>
-
-        <label class="checkbox-group">
-          <input type="checkbox" id="genEmail" checked>
-          <span class="checkbox-label">Email Campaign (Subject, Preview, Body, CTA)</span>
-        </label>
+        <div class="formats-grid">
+          <label class="checkbox-group">
+            <input type="checkbox" id="genInstagram" checked>
+            <span class="checkbox-label">Instagram</span>
+          </label>
+          <label class="checkbox-group">
+            <input type="checkbox" id="genBlog" checked>
+            <span class="checkbox-label">Blog Post</span>
+          </label>
+          <label class="checkbox-group">
+            <input type="checkbox" id="genYoutube" checked>
+            <span class="checkbox-label">YouTube</span>
+          </label>
+          <label class="checkbox-group">
+            <input type="checkbox" id="genEmail" checked>
+            <span class="checkbox-label">Email</span>
+          </label>
+          <label class="checkbox-group">
+            <input type="checkbox" id="genLinkedin">
+            <span class="checkbox-label">LinkedIn</span>
+          </label>
+          <label class="checkbox-group">
+            <input type="checkbox" id="genTwitter">
+            <span class="checkbox-label">X / Thread</span>
+          </label>
+          <label class="checkbox-group">
+            <input type="checkbox" id="genTiktok">
+            <span class="checkbox-label">TikTok / Reels</span>
+          </label>
+          <label class="checkbox-group">
+            <input type="checkbox" id="genEcommerce">
+            <span class="checkbox-label">E-Commerce</span>
+          </label>
+        </div>
 
         <button type="button" class="btn btn-primary" id="processBtn">Generate Content</button>
         <button type="button" class="btn btn-secondary" id="clearAllBtn">Clear Media &amp; Output</button>
@@ -202,23 +247,42 @@
         <div class="card-title">Visual Analysis</div>
         <div class="btn-row">
           <button type="button" class="btn btn-secondary btn-small" id="copyAnalysisBtn">Copy Analysis</button>
-          <button type="button" class="btn btn-secondary btn-small" id="regenFromAnalysisBtn">Regenerate From Edited Analysis</button>
+          <button type="button" class="btn btn-secondary btn-small" id="regenFromAnalysisBtn">Regenerate From Analysis</button>
         </div>
       </div>
       <div id="analysisStatus"></div>
       <label class="sr-only" for="analysisBox">Visual analysis output</label>
-      <textarea class="output-editor compact" id="analysisBox" placeholder="Visual analysis will appear here..."></textarea>
+      <textarea class="output-editor compact" id="analysisBox" placeholder="Visual analysis will stream here..."></textarea>
     </div>
 
     <!-- Generated Output Section -->
     <div class="card full-width hidden" id="outputSection">
-      <div class="card-title">Generated Content</div>
+      <div class="card-header-row">
+        <div class="card-title">Generated Content</div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary btn-small" id="exportAllMdBtn">Export All (.md)</button>
+          <button type="button" class="btn btn-secondary btn-small" id="exportAllJsonBtn">Export All (.json)</button>
+        </div>
+      </div>
 
       <div class="output-tabs" role="tablist" aria-label="Content format tabs">
         <button type="button" class="tab active" role="tab" id="tab-instagram" data-tab="instagram" aria-selected="true" aria-controls="instagram">Instagram</button>
         <button type="button" class="tab" role="tab" id="tab-blog" data-tab="blog" aria-selected="false" aria-controls="blog">Blog</button>
         <button type="button" class="tab" role="tab" id="tab-youtube" data-tab="youtube" aria-selected="false" aria-controls="youtube">YouTube</button>
         <button type="button" class="tab" role="tab" id="tab-email" data-tab="email" aria-selected="false" aria-controls="email">Email</button>
+        <button type="button" class="tab" role="tab" id="tab-linkedin" data-tab="linkedin" aria-selected="false" aria-controls="linkedin">LinkedIn</button>
+        <button type="button" class="tab" role="tab" id="tab-twitter" data-tab="twitter" aria-selected="false" aria-controls="twitter">X / Thread</button>
+        <button type="button" class="tab" role="tab" id="tab-tiktok" data-tab="tiktok" aria-selected="false" aria-controls="tiktok">TikTok / Reels</button>
+        <button type="button" class="tab" role="tab" id="tab-ecommerce" data-tab="ecommerce" aria-selected="false" aria-controls="ecommerce">E-Commerce</button>
+      </div>
+
+      <div class="refine-bar" aria-label="Quick refine active tab">
+        <span class="refine-label">Quick Refine Active Tab:</span>
+        <button type="button" class="refine-btn" data-refine="shorter">Shorter</button>
+        <button type="button" class="refine-btn" data-refine="punchier">Punchier</button>
+        <button type="button" class="refine-btn" data-refine="hooks">Add 5 Hooks</button>
+        <button type="button" class="refine-btn" data-refine="casual">More Casual</button>
+        <button type="button" class="refine-btn" data-refine="formal">More Formal</button>
       </div>
 
       <div id="instagram" class="tab-content active" role="tabpanel" aria-labelledby="tab-instagram">
@@ -274,6 +338,58 @@
           <button type="button" class="action-btn" data-action="copy" data-target="emailOutput">Copy</button>
           <button type="button" class="action-btn" data-action="share" data-target="emailOutput" data-title="Email">Share</button>
           <button type="button" class="action-btn" data-action="download" data-target="emailOutput" data-filename="email-campaign.txt">Download .txt</button>
+        </div>
+      </div>
+
+      <div id="linkedin" class="tab-content" role="tabpanel" aria-labelledby="tab-linkedin">
+        <div class="output-meta-bar">
+          <span>Editable LinkedIn post (recommended max 3,000 chars)</span>
+          <span class="char-count" id="linkedinCount">0 chars</span>
+        </div>
+        <textarea class="output-editor" id="linkedinOutput" aria-label="LinkedIn output"></textarea>
+        <div class="output-actions">
+          <button type="button" class="action-btn" data-action="copy" data-target="linkedinOutput">Copy</button>
+          <button type="button" class="action-btn" data-action="share" data-target="linkedinOutput" data-title="LinkedIn">Share</button>
+          <button type="button" class="action-btn" data-action="download" data-target="linkedinOutput" data-filename="linkedin-post.txt">Download .txt</button>
+        </div>
+      </div>
+
+      <div id="twitter" class="tab-content" role="tabpanel" aria-labelledby="tab-twitter">
+        <div class="output-meta-bar">
+          <span>Editable X / Twitter thread (280 chars per post)</span>
+          <span class="char-count" id="twitterCount">0 chars</span>
+        </div>
+        <textarea class="output-editor" id="twitterOutput" aria-label="X thread output"></textarea>
+        <div class="output-actions">
+          <button type="button" class="action-btn" data-action="copy" data-target="twitterOutput">Copy</button>
+          <button type="button" class="action-btn" data-action="share" data-target="twitterOutput" data-title="X Thread">Share</button>
+          <button type="button" class="action-btn" data-action="download" data-target="twitterOutput" data-filename="x-thread.txt">Download .txt</button>
+        </div>
+      </div>
+
+      <div id="tiktok" class="tab-content" role="tabpanel" aria-labelledby="tab-tiktok">
+        <div class="output-meta-bar">
+          <span>Editable TikTok / Reels short-video script</span>
+          <span class="char-count" id="tiktokCount">0 chars</span>
+        </div>
+        <textarea class="output-editor" id="tiktokOutput" aria-label="TikTok and Reels script output"></textarea>
+        <div class="output-actions">
+          <button type="button" class="action-btn" data-action="copy" data-target="tiktokOutput">Copy</button>
+          <button type="button" class="action-btn" data-action="share" data-target="tiktokOutput" data-title="TikTok Script">Share</button>
+          <button type="button" class="action-btn" data-action="download" data-target="tiktokOutput" data-filename="reels-script.txt">Download .txt</button>
+        </div>
+      </div>
+
+      <div id="ecommerce" class="tab-content" role="tabpanel" aria-labelledby="tab-ecommerce">
+        <div class="output-meta-bar">
+          <span>Editable E-Commerce product listing</span>
+          <span class="char-count" id="ecommerceCount">0 chars</span>
+        </div>
+        <textarea class="output-editor" id="ecommerceOutput" aria-label="E-Commerce listing output"></textarea>
+        <div class="output-actions">
+          <button type="button" class="action-btn" data-action="copy" data-target="ecommerceOutput">Copy</button>
+          <button type="button" class="action-btn" data-action="share" data-target="ecommerceOutput" data-title="Product Listing">Share</button>
+          <button type="button" class="action-btn" data-action="download" data-target="ecommerceOutput" data-filename="product-listing.txt">Download .txt</button>
         </div>
       </div>
     </div>

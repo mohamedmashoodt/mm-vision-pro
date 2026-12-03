@@ -10,12 +10,17 @@ styles.css
 app.js
 manifest.json
 sw.js
+assets/sample-product.png
 icons/
   ├── apple-touch-icon.png
   ├── icon-192.png
   ├── icon-512.png
   ├── icon-maskable-512.png
   └── shortcut-generate.png
+screenshots/
+  ├── desktop.png
+  └── mobile.png
+.github/workflows/ci.yml
 README.md
 LICENSE
 .gitignore
@@ -29,7 +34,7 @@ GITHUB_DEPLOYMENT.md
 ```bash
 git status
 git add .
-git commit -m "Upgrade to v2.0: fix API models, PWA, security, and modularize app"
+git commit -m "Release v2.1: Demo Mode, 8 formats, SSE streaming, brand presets, CI"
 git push origin main
 ```
 
@@ -50,13 +55,8 @@ Live URL: **[https://mohamedmashoodt.github.io/mm-vision-pro/](https://mohamedma
 ## 🔍 Post-Deploy Verification Checklist
 
 1. Open `https://mohamedmashoodt.github.io/mm-vision-pro/`.
-2. Open browser DevTools -> **Network** and verify `200` responses for:
-   - `index.html`
-   - `styles.css`
-   - `app.js`
-   - `manifest.json`
-   - `sw.js`
-   - `icons/icon-192.png`
-3. Open **Application -> Service Workers** and confirm `sw.js` (`mm-vision-v2`) activates cleanly.
-4. Open **Application -> Manifest** and verify icons and no manifest errors appear.
-5. Get a key from [Google AI Studio](https://aistudio.google.com/apikey) (and optionally [Groq Console](https://console.groq.com/keys)), click **Test Keys**, upload a test image or video, and verify generation completes cleanly.
+2. Open browser DevTools -> **Network** and verify `200` responses for `index.html`, `styles.css`, `app.js`, `manifest.json`, `sw.js`, `assets/sample-product.png`, and `icons/icon-192.png`.
+3. Click **Try Sample Demo** to verify instant demo rendering across all 8 tabs and Markdown preview.
+4. Open **Application -> Service Workers** and confirm `sw.js` (`mm-vision-v3`) activates cleanly.
+5. Open **Application -> Manifest** and verify icons, screenshots, and no manifest errors appear.
+6. Check the **Actions** tab on GitHub to confirm `CI Checks` passed.

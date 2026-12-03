@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mm-vision-v2';
+const CACHE_NAME = 'mm-vision-v3';
 const SHARE_CACHE_NAME = 'mm-vision-share-v1';
 
 const ASSETS_TO_CACHE = [
@@ -7,6 +7,7 @@ const ASSETS_TO_CACHE = [
   './styles.css',
   './app.js',
   './manifest.json',
+  './assets/sample-product.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
